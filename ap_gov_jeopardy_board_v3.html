@@ -1,0 +1,264 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  #board { width: 100%; padding: 1rem 0; font-family: sans-serif; }
+  .board-title {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 500;
+    color: #1a1a1a;
+    margin-bottom: 1.25rem;
+    letter-spacing: 0.03em;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cat-cell {
+    background: #185FA5;
+    color: #B5D4F4;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 10px 6px;
+    border-radius: 8px;
+    line-height: 1.3;
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .q-cell {
+    background: #185FA5;
+    color: #E6F1FB;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 500;
+    padding: 10px 6px;
+    border-radius: 8px;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    user-select: none;
+  }
+  .q-cell:hover:not(.used) { background: #378ADD; transform: scale(1.03); }
+  .q-cell.used { background: #0C447C; color: #0C447C; cursor: default; }
+  .modal-bg {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #ffffff;
+    border: 1px solid #cccccc;
+    border-radius: 12px;
+    max-width: 520px;
+    width: 92%;
+    padding: 1.5rem;
+  }
+  .modal-cat {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #185FA5;
+    margin-bottom: 6px;
+  }
+  .modal-pts {
+    font-size: 30px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 1rem;
+  }
+  .modal-q {
+    font-size: 16px;
+    color: #1a1a1a;
+    line-height: 1.6;
+    margin-bottom: 1.25rem;
+    border-top: 1px solid #e0e0e0;
+    padding-top: 1rem;
+  }
+  .show-answer-btn {
+    background: #185FA5;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    color: #ffffff;
+    cursor: pointer;
+    margin-right: 10px;
+    transition: background 0.12s;
+  }
+  .show-answer-btn:hover { background: #378ADD; }
+  .modal-answer {
+    display: none;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    background: #f0f6ff;
+    border-radius: 8px;
+    font-size: 15px;
+    color: #1a1a1a;
+    line-height: 1.5;
+    border-left: 3px solid #378ADD;
+  }
+  .modal-answer.visible { display: block; }
+  .close-btn {
+    background: #f0f0f0;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    color: #333333;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .close-btn:hover { background: #e0e0e0; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1rem; }
+</style>
+
+<div id="board">
+  <div class="board-title">AP U.S. Government &amp; Politics Jeopardy</div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-cat" id="m-cat"></div>
+    <div class="modal-pts" id="m-pts"></div>
+    <div class="modal-q" id="m-q"></div>
+    <div class="btn-row">
+      <button class="show-answer-btn" id="show-ans-btn" onclick="toggleAnswer()">Show answer</button>
+      <button class="close-btn" onclick="closeModal()">Close</button>
+    </div>
+    <div class="modal-answer" id="m-ans"></div>
+  </div>
+</div>
+
+<script>
+const categories = [
+  "Government\nBureaucracy",
+  "SCOTUS\nCases",
+  "Bill of\nRights",
+  "Federalism",
+  "Civil Rights\n& Liberties"
+];
+
+const questions = [
+  [
+    { q: "The federal bureaucracy is composed of departments, agencies, commissions, and these types of organizations that also implement policy.", a: "Government corporations" },
+    { q: "These alliances between congressional committees, bureaucratic agencies, and interest groups dominate specific policy areas.", a: "Iron triangles" },
+    { q: "Congress delegates this type of authority to bureaucratic agencies, allowing them to interpret and implement policy through regulations.", a: "Discretionary (rulemaking) authority" },
+    { q: "This method of congressional control requires agencies to regularly report to Congress and appear at hearings to justify their actions and budgets.", a: "Congressional oversight" },
+    { q: "These executive orders direct the bureaucracy to address the president's own policy agenda, and are one tool presidents use to influence agency behavior.", a: "Presidential directives (executive orders)" }
+  ],
+  [
+    { q: "In this 1803 case, the Supreme Court established the principle of judicial review.", a: "Marbury v. Madison" },
+    { q: "In this 1954 case, the Supreme Court ruled that race-based school segregation violates the Equal Protection Clause of the 14th Amendment.", a: "Brown v. Board of Education" },
+    { q: "In this 1963 case, the Court extended the Sixth Amendment right to counsel to felony defendants in state courts.", a: "Gideon v. Wainwright" },
+    { q: "In this 1995 case, the Court ruled Congress exceeded its Commerce Clause authority by making gun possession near a school a federal crime.", a: "United States v. Lopez" },
+    { q: "In this 2010 case, the Court held that political spending by corporations and unions is a protected form of speech under the First Amendment.", a: "Citizens United v. FEC" }
+  ],
+  [
+    { q: "This amendment protects against unreasonable searches and seizures and requires warrants to be supported by probable cause.", a: "The Fourth Amendment" },
+    { q: "This amendment guarantees the right to a speedy and public trial, the right to confront witnesses, and the right to an attorney.", a: "The Sixth Amendment" },
+    { q: "These two clauses of the First Amendment together protect the relationship between government and religion.", a: "The Establishment Clause and the Free Exercise Clause" },
+    { q: "This doctrine extends select protections of the Bill of Rights to the states through the Due Process Clause of the Fourteenth Amendment.", a: "Selective incorporation" },
+    { q: "This amendment protects against self-incrimination and double jeopardy, and prohibits the government from depriving persons of life, liberty, or property without due process.", a: "The Fifth Amendment" }
+  ],
+  [
+    { q: "These powers are shared between the national and state governments, such as the power to collect taxes and build roads.", a: "Concurrent powers" },
+    { q: "This type of federal grant gives states money with very few restrictions on how it may be spent.", a: "Block grants (revenue sharing)" },
+    { q: "This clause of the Constitution gives Congress the power to make laws 'necessary and proper' for carrying out its enumerated powers.", a: "The Necessary and Proper (Elastic) Clause" },
+    { q: "The Tenth Amendment reserves these to the states — powers not delegated to the national government by the Constitution.", a: "Reserved powers" },
+    { q: "This 1980s policy trend shifted power and responsibilities from the federal government back to the states through reduced mandates and increased block grants.", a: "Devolution (the Devolution Revolution / New Federalism)" }
+  ],
+  [
+    { q: "This post-Civil War amendment prohibited slavery and granted citizenship to all persons born or naturalized in the United States.", a: "The Thirteenth and Fourteenth Amendments" },
+    { q: "This landmark 1965 legislation prohibited discriminatory voting practices and is the basis under which majority-minority districts can be created.", a: "The Voting Rights Act of 1965" },
+    { q: "Civil liberties protect individuals from government actions, while these protect individuals from discrimination by both government and, in some cases, private actors.", a: "Civil rights" },
+    { q: "This principle allows government to restrict speech that poses an immediate threat to public safety.", a: "The 'clear and present danger' test" },
+    { q: "The concept of 'prior restraint' — presumed unconstitutional under the First Amendment — refers to government attempts to do this before publication or speech occurs.", a: "Censor or suppress speech/press in advance (prior censorship)" }
+  ]
+];
+
+const points = [100, 200, 300, 400, 500];
+const used = Array.from({length: 5}, () => Array(5).fill(false));
+let currentCell = null;
+
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  categories.forEach(cat => {
+    const cell = document.createElement('div');
+    cell.className = 'cat-cell';
+    cell.textContent = cat;
+    grid.appendChild(cell);
+  });
+  for (let ri = 0; ri < 5; ri++) {
+    for (let ci = 0; ci < 5; ci++) {
+      const cell = document.createElement('div');
+      cell.className = 'q-cell';
+      cell.textContent = '$' + points[ri];
+      cell.dataset.row = ri;
+      cell.dataset.col = ci;
+      cell.addEventListener('click', () => openModal(ri, ci));
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function openModal(row, col) {
+  if (used[col][row]) return;
+  currentCell = { row, col };
+  document.getElementById('m-cat').textContent = categories[col].replace('\n', ' ');
+  document.getElementById('m-pts').textContent = '$' + points[row];
+  document.getElementById('m-q').textContent = questions[col][row].q;
+  document.getElementById('m-ans').textContent = 'Answer: ' + questions[col][row].a;
+  document.getElementById('m-ans').classList.remove('visible');
+  document.getElementById('show-ans-btn').textContent = 'Show answer';
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function toggleAnswer() {
+  const ans = document.getElementById('m-ans');
+  const btn = document.getElementById('show-ans-btn');
+  if (ans.classList.contains('visible')) {
+    ans.classList.remove('visible');
+    btn.textContent = 'Show answer';
+  } else {
+    ans.classList.add('visible');
+    btn.textContent = 'Hide answer';
+  }
+}
+
+function closeModal() {
+  if (currentCell) {
+    const { row, col } = currentCell;
+    used[col][row] = true;
+    const cells = document.querySelectorAll('.q-cell');
+    cells.forEach(c => {
+      if (+c.dataset.row === row && +c.dataset.col === col) {
+        c.classList.add('used');
+        c.textContent = '';
+      }
+    });
+  }
+  document.getElementById('modal-bg').classList.remove('open');
+  currentCell = null;
+}
+
+document.getElementById('modal-bg').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+buildGrid();
+</script>

@@ -1,0 +1,279 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  #board { width: 100%; padding: 1rem 0; font-family: sans-serif; }
+  .board-title {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 600;
+    color: #7c1a1a;
+    margin-bottom: 4px;
+    letter-spacing: 0.03em;
+  }
+  .board-subtitle {
+    text-align: center;
+    font-size: 13px;
+    color: #993c1d;
+    margin-bottom: 1.25rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cat-cell {
+    background: #993C1D;
+    color: #F5C4B3;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 10px 6px;
+    border-radius: 8px;
+    line-height: 1.3;
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .q-cell {
+    background: #993C1D;
+    color: #FAECE7;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 500;
+    padding: 10px 6px;
+    border-radius: 8px;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    user-select: none;
+  }
+  .q-cell:hover:not(.used) { background: #D85A30; transform: scale(1.03); }
+  .q-cell.used { background: #711300; color: #4A1B0C; cursor: default; }
+  .modal-bg {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #ffffff;
+    border: 1px solid #cccccc;
+    border-radius: 12px;
+    max-width: 520px;
+    width: 92%;
+    padding: 1.5rem;
+  }
+  .modal-cat {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #993C1D;
+    margin-bottom: 6px;
+  }
+  .modal-pts {
+    font-size: 30px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 1rem;
+  }
+  .modal-q {
+    font-size: 16px;
+    color: #1a1a1a;
+    line-height: 1.6;
+    margin-bottom: 1.25rem;
+    border-top: 1px solid #e0e0e0;
+    padding-top: 1rem;
+  }
+  .show-answer-btn {
+    background: #993C1D;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    color: #ffffff;
+    cursor: pointer;
+    margin-right: 10px;
+    transition: background 0.12s;
+  }
+  .show-answer-btn:hover { background: #D85A30; }
+  .modal-answer {
+    display: none;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    background: #fff3ef;
+    border-radius: 8px;
+    font-size: 15px;
+    color: #1a1a1a;
+    line-height: 1.5;
+    border-left: 3px solid #D85A30;
+  }
+  .modal-answer.visible { display: block; }
+  .close-btn {
+    background: #f0f0f0;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    color: #333333;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .close-btn:hover { background: #e0e0e0; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1rem; }
+</style>
+
+<div id="board">
+  <div class="board-title">AP U.S. Gov &amp; Politics — Double Jeopardy</div>
+  <div class="board-subtitle">All values doubled &nbsp;·&nbsp; $200 – $1,000</div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-cat" id="m-cat"></div>
+    <div class="modal-pts" id="m-pts"></div>
+    <div class="modal-q" id="m-q"></div>
+    <div class="btn-row">
+      <button class="show-answer-btn" id="show-ans-btn" onclick="toggleAnswer()">Show answer</button>
+      <button class="close-btn" onclick="closeModal()">Close</button>
+    </div>
+    <div class="modal-answer" id="m-ans"></div>
+  </div>
+</div>
+
+<script>
+const categories = [
+  "The\nPresidency",
+  "Congress",
+  "Elections &\nParticipation",
+  "Public Opinion\n& Ideology",
+  "Parties &\nInterest Groups"
+];
+
+const questions = [
+  // The Presidency
+  [
+    { q: "This type of presidential power allows the president to refuse to sign a bill after Congress has adjourned, effectively killing it without the possibility of a congressional override.", a: "The pocket veto" },
+    { q: "These informal presidential statements, issued when signing legislation, communicate how the president intends to interpret and enforce the new law.", a: "Signing statements" },
+    { q: "Unlike formal treaties, these presidential agreements with foreign nations do not require Senate ratification.", a: "Executive agreements" },
+    { q: "This informal presidential power — the ability to negotiate and persuade members of Congress and the public — is sometimes called the power to persuade.", a: "Bargaining and persuasion (informal powers)" },
+    { q: "The Twenty-Second Amendment, ratified in 1951, was passed in response to concerns about this specific expansion of presidential power demonstrated by FDR.", a: "Serving more than two terms (FDR served four terms)" }
+  ],
+  // Congress
+  [
+    { q: "In the Senate, this procedural tactic allows a senator to indefinitely prolong debate to delay or block a vote on a bill.", a: "The filibuster" },
+    { q: "This Senate procedure requires 60 votes to end debate and force a final vote on legislation.", a: "Cloture" },
+    { q: "This term describes the practice of drawing congressional district boundaries to favor one party or group, and has been partially addressed through Equal Protection Clause challenges.", a: "Gerrymandering" },
+    { q: "This occurs when one party controls the presidency while the other controls at least one chamber of Congress, often intensifying partisan conflict.", a: "Divided government" },
+    { q: "All revenue bills must originate in this chamber of Congress, and debate rules are set by its Rules Committee.", a: "The House of Representatives" }
+  ],
+  // Elections & Participation
+  [
+    { q: "These structural factors — such as polling hours, voter ID laws, and availability of absentee ballots — can significantly influence differences in voter turnout.", a: "Structural barriers to voting" },
+    { q: "This type of poll is conducted during a campaign to track how a candidate's support changes over time.", a: "Tracking polls" },
+    { q: "This 2002 law attempted to ban soft money contributions and required candidates to say 'I approve this message' in their ads.", a: "The Bipartisan Campaign Reform Act (BCRA / McCain-Feingold Act)" },
+    { q: "These organizations can raise and spend unlimited amounts of money independently to support or oppose candidates, but cannot coordinate directly with campaigns.", a: "Super PACs" },
+    { q: "This belief — that an individual's participation in the political process will actually make a difference — is a key factor influencing whether citizens turn out to vote.", a: "Political efficacy" }
+  ],
+  // Public Opinion & Ideology
+  [
+    { q: "These institutions — including political parties, interest groups, elections, and the media — connect citizens to government and shape political beliefs.", a: "Linkage institutions" },
+    { q: "This process by which individuals develop their political values and beliefs through family, school, peers, and media is the foundation of political ideology.", a: "Political socialization" },
+    { q: "This type of polling effect occurs when experiences shared by people of the same generation shape their common political outlook.", a: "Generational effects" },
+    { q: "Polling methodology is considered more precise when it uses accurate sampling, neutral question wording, and this statistical measure that expresses the range of possible error in results.", a: "Margin of error" },
+    { q: "This type of poll is conducted at voting locations on Election Day to gather data on why people voted as they did and is used to help project election outcomes.", a: "Exit polls" }
+  ],
+  // Parties & Interest Groups
+  [
+    { q: "These organizations, which pool campaign contributions from members and donate them to candidates, are one of the primary ways interest groups influence elections.", a: "Political action committees (PACs)" },
+    { q: "This structural feature of the U.S. political system — including single-member districts and winner-take-all elections — reinforces the dominance of two major parties.", a: "The two-party system (single-member plurality / winner-take-all structure)" },
+    { q: "When members of Congress vote in line with their party's position rather than constituent interests or personal beliefs, this voting behavior contributes to legislative gridlock.", a: "Partisan voting (party-line voting)" },
+    { q: "This phenomenon, in which political attitudes shift toward ideological extremes and compromise becomes increasingly difficult, has contributed to congressional gridlock.", a: "Political polarization" },
+    { q: "These loosely organized, temporary coalitions of interest groups, advocates, and agencies that form around a specific policy issue are distinct from more permanent iron triangles.", a: "Issue networks" }
+  ]
+];
+
+const points = [200, 400, 600, 800, 1000];
+const used = Array.from({length: 5}, () => Array(5).fill(false));
+let currentCell = null;
+
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  categories.forEach(cat => {
+    const cell = document.createElement('div');
+    cell.className = 'cat-cell';
+    cell.textContent = cat;
+    grid.appendChild(cell);
+  });
+  for (let ri = 0; ri < 5; ri++) {
+    for (let ci = 0; ci < 5; ci++) {
+      const cell = document.createElement('div');
+      cell.className = 'q-cell';
+      cell.textContent = '$' + points[ri];
+      cell.dataset.row = ri;
+      cell.dataset.col = ci;
+      cell.addEventListener('click', () => openModal(ri, ci));
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function openModal(row, col) {
+  if (used[col][row]) return;
+  currentCell = { row, col };
+  document.getElementById('m-cat').textContent = categories[col].replace('\n', ' ');
+  document.getElementById('m-pts').textContent = '$' + points[row];
+  document.getElementById('m-q').textContent = questions[col][row].q;
+  document.getElementById('m-ans').textContent = 'Answer: ' + questions[col][row].a;
+  document.getElementById('m-ans').classList.remove('visible');
+  document.getElementById('show-ans-btn').textContent = 'Show answer';
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function toggleAnswer() {
+  const ans = document.getElementById('m-ans');
+  const btn = document.getElementById('show-ans-btn');
+  if (ans.classList.contains('visible')) {
+    ans.classList.remove('visible');
+    btn.textContent = 'Show answer';
+  } else {
+    ans.classList.add('visible');
+    btn.textContent = 'Hide answer';
+  }
+}
+
+function closeModal() {
+  if (currentCell) {
+    const { row, col } = currentCell;
+    used[col][row] = true;
+    const cells = document.querySelectorAll('.q-cell');
+    cells.forEach(c => {
+      if (+c.dataset.row === row && +c.dataset.col === col) {
+        c.classList.add('used');
+        c.textContent = '';
+      }
+    });
+  }
+  document.getElementById('modal-bg').classList.remove('open');
+  currentCell = null;
+}
+
+document.getElementById('modal-bg').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+buildGrid();
+</script>
